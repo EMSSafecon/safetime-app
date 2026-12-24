@@ -3499,6 +3499,60 @@ thead th { background: var(--deep); }
   #profileStatCardsContainer .stat-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; column-gap: 6px; }
   #profileStatCardsContainer .stat-sub { grid-column: 1 / -1; }
 }
+
+/* ---------- Upar patli line: data aa raha hai / save ho raha hai ---------- */
+.net-line { position: fixed; z-index: 150; left: 0; right: 0; top: 0; height: 3px; overflow: hidden; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.net-line.on { opacity: 1; }
+.net-line::after { content: ""; position: absolute; inset: 0; width: 38%; border-radius: 3px; background: linear-gradient(90deg, #34d399, #a7f3d0); animation: netRun 1s ease-in-out infinite alternate; }
+@keyframes netRun { from { transform: translateX(-30%); } to { transform: translateX(200%); } }
+
+/* ---------- Phone: leave aur regularization ke chhote cards ---------- */
+@media (max-width: 640px) {
+  .panel:has(.slim) { padding: 14px 10px; }
+  .panel:has(.slim) > .panel-title, .panel:has(.slim) > .panel-header-row { padding: 0 5px; }
+  .slim.as-cards > tbody > tr:has(> td:not([colspan])) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; padding: 10px 12px; margin-bottom: 7px; border-radius: 13px; align-items: start; }
+  .slim.as-cards > tbody > tr > td:not([colspan]) { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .slim.as-cards > tbody > tr > td:not([colspan])::before { font-size: 11px; margin: 0; }
+  .slim.as-cards > tbody > tr > td.blank { display: none; }
+  .slim .badge { font-size: 11.5px; padding: 3px 9px; }
+  .slim .chip-sm { font-size: 10.5px; padding: 1px 6px; }
+
+  /* Pehli line: naam/type aur daayein status */
+  .slim-leave > tbody > tr > td:not([colspan]):nth-child(2), .slim-reg > tbody > tr > td:not([colspan]):nth-child(1), .slim-ask > tbody > tr > td:not([colspan]):nth-child(1), .slim-askreg > tbody > tr > td:not([colspan]):nth-child(1) { order: -3 !important; grid-column: 1 / 4 !important; font-size: 14.5px !important; font-weight: 700 !important; }
+  .slim-leave > tbody > tr > td:not([colspan]):nth-child(7), .slim-reg > tbody > tr > td:not([colspan]):nth-child(9), .slim-ask > tbody > tr > td:not([colspan]):nth-child(8), .slim-askreg > tbody > tr > td:not([colspan]):nth-child(8) { order: -2; grid-column: 4; justify-self: end; }
+  .slim-leave > tbody > tr > td:nth-child(7)::before, .slim-reg > tbody > tr > td:nth-child(9)::before, .slim-ask > tbody > tr > td:nth-child(8)::before, .slim-askreg > tbody > tr > td:nth-child(8)::before { display: none !important; }
+  .slim-ask td:nth-child(1) br, .slim-askreg td:nth-child(1) br { display: none; }
+  .slim-ask td:nth-child(1) .sr-no, .slim-askreg td:nth-child(1) .sr-no { margin-left: 6px; font-size: 12.5px; font-weight: 500; }
+
+  /* Reason aur remarks: "Reason: ..." ek hi line me */
+  .slim-leave td:nth-child(6), .slim-leave td:nth-child(8), .slim-reg td:nth-child(7), .slim-reg td:nth-child(10), .slim-ask td:nth-child(6), .slim-askreg td:nth-child(6) { grid-column: 1 / -1 !important; font-weight: 500 !important; }
+  .slim-leave td:nth-child(6)::before, .slim-leave td:nth-child(8)::before, .slim-reg td:nth-child(7)::before, .slim-reg td:nth-child(10)::before, .slim-ask td:nth-child(6)::before, .slim-askreg td:nth-child(6)::before { display: inline !important; margin-right: 6px !important; }
+
+  /* Leave: From | To | Days, phir Applied */
+  .slim-leave td:nth-child(3), .slim-ask td:nth-child(3) { grid-column: 1 / 2; } .slim-leave td:nth-child(4), .slim-ask td:nth-child(4) { grid-column: 2 / 3; }
+  .slim-leave > tbody > tr:has(> td:nth-child(3)), .slim-ask > tbody > tr:has(> td:nth-child(3)) { grid-template-columns: 1.15fr 1.15fr .75fr .95fr !important; }
+  .slim-leave td:nth-child(5), .slim-ask td:nth-child(5) { grid-column: 3 / 5; }
+  .slim-leave > tbody > tr > td:not([colspan]):nth-child(1), .slim-reg td:nth-child(8), .slim-ask td:nth-child(7), .slim-askreg td:nth-child(7) { grid-column: 1 / -1; order: 5; font-size: 11.5px !important; font-weight: 500 !important; color: var(--muted); }
+  .slim-leave td:nth-child(1)::before, .slim-reg td:nth-child(8)::before, .slim-ask td:nth-child(7)::before, .slim-askreg td:nth-child(7)::before { display: inline !important; margin-right: 5px !important; }
+  .slim-leave td:nth-child(8), .slim-reg td:nth-child(10) { order: 4; }
+
+  /* Regularization: tareekh, phir charon time ek line me */
+  .slim-reg td:nth-child(2) { grid-column: 1 / -1; order: -1; } .slim-reg td:nth-child(2)::before { display: none !important; }
+
+  /* Approvals: type, dates, buttons */
+  .slim-ask td:nth-child(2), .slim-askreg td:nth-child(2) { grid-column: 1 / -1; order: -1; font-weight: 500 !important; }
+  .slim-ask td:nth-child(2)::before, .slim-askreg td:nth-child(2)::before { display: none !important; }
+  .slim-askreg td:nth-child(3) { grid-column: 1 / -1; } .slim-askreg td:nth-child(3)::before { display: inline !important; margin-right: 6px !important; }
+  .slim-askreg td:nth-child(4) { grid-column: 1 / 3; } .slim-askreg td:nth-child(5) { grid-column: 3 / 5; }
+  .slim-ask td:nth-child(9), .slim-askreg td:nth-child(9) { order: 6; display: flex !important; gap: 8px; } .slim td.blank { display: none !important; }
+  .slim-ask td:nth-child(9)::before, .slim-askreg td:nth-child(9)::before { display: none !important; }
+  .slim.as-cards .action-btn { flex: 1; margin: 0; min-height: 40px; font-size: 14px; }
+}
+@media (max-width: 640px) {
+  .slim .badge { white-space: nowrap; }
+  .slim-reg td:nth-child(3)::before { content: "Old in" !important; } .slim-reg td:nth-child(4)::before { content: "Old out" !important; }
+  .slim-reg td:nth-child(5)::before { content: "New in" !important; } .slim-reg td:nth-child(6)::before { content: "New out" !important; }
+}
   </style>
 </head>
 <body>
@@ -4562,15 +4616,187 @@ thead th { background: var(--deep); }
 
   var waiting = {}, seq = 0;
   window.__reply = function (id) {
-    var cb = waiting[id], r;
+    var cb = waiting[id], r, text;
     delete waiting[id];
-    try { r = JSON.parse(app.take(id)); } catch (e) { r = { ok: false, error: "Something went wrong. Please try again." }; }
-    if (!cb) return;
-    if (r.ok) { if (cb.ok) cb.ok(r.result, cb.user); return; }
-    // App khulte hi net na ho to login mat hatao, dobara koshish ka button do
-    if (r.offline && cb.fn === "validateSession") { if (window.appOffline) window.appOffline(); return; }
-    if (cb.bad) cb.bad(new Error(r.error), cb.user); else console.error(cb.fn + ": " + r.error);
+    try { text = app.take(id); r = JSON.parse(text); } catch (e) { r = { ok: false, error: "Something went wrong. Please try again." }; }
+    if (cb) cb(r, text);
   };
+  function send(req, done) { var id = ++seq; waiting[id] = done; app.call(id, JSON.stringify(req)); }
+
+  // ------------------------------------------------------------
+  // TEZ APP: jo data pehle dekha tha wo phone me yaad rehta hai aur
+  // turant dikhta hai. Peeche se naya data aate hi screen badal jati
+  // hai. Salary ka koi data yahan yaad nahi rakha jata.
+  // ------------------------------------------------------------
+  var KEEP = { getPublicCompanyLogos: 1, getAttendanceData: 1, getHolidays: 1, getMyProfile: 1, getPendingApprovalCounts: 1, getLeaveSummary: 1,
+    getMyRegularizations: 1, getApprovalQueue: 1, getRegularizationApprovalQueue: 1, getCelebrations: 1, getAllLeaveBalances: 1 };
+  var READ = /^(get|validateSession|login|logout|requestPasswordOtp|verifyPasswordOtp|adminDownload|emailMy|build)/;
+  var DECIDE = { actOnLeaveRequest: "leave", actOnRegularizationRequest: "regularization" };
+  var SESSION = "att_portal_session", ALIVE = "att_alive", mem = {};
+
+  function saved() { try { return JSON.parse(localStorage.getItem(SESSION) || "null") || {}; } catch (e) { return {}; } }
+  function keyOf(fn, args) {
+    if (fn === "getPublicCompanyLogos") return fn;
+    return fn + "~" + (saved().username || "") + "~" + JSON.stringify(args.slice(1));
+  }
+  function recall(key) {
+    if (mem[key] === undefined) { try { mem[key] = JSON.parse(app.recall(key) || "null"); } catch (e) { mem[key] = null; } if (mem[key]) mem[key] = { tag: mem[key].tag, text: JSON.stringify(mem[key].result) }; }
+    return mem[key];
+  }
+  function remember(key, tag, result) { mem[key] = { tag: tag, text: JSON.stringify(result) }; app.remember(key, JSON.stringify({ tag: tag, result: result })); }
+  function forget(test) {
+    Object.keys(mem).forEach(function (k) { if (test(k.split("~")[0])) mem[k] = null; });
+    Object.keys(KEEP).forEach(function (fn) { if (test(fn)) app.forget(fn); });
+  }
+  function unpack(list) {
+    (list || []).forEach(function (e) {
+      if (typeof e.attendance !== "string") return;
+      e.attendance = e.attendance ? e.attendance.split("\n").map(function (l) { var p = l.split("\t"); return { date: p[0], inTime: p[1], outTime: p[2] }; }) : [];
+    });
+    return list;
+  }
+  function value(fn, text) { var r = JSON.parse(text); return fn === "getAttendanceData" ? unpack(r) : r; }
+
+  // Upar patli line: kuch aa raha hai ya save ho raha hai
+  var busy = 0, line;
+  function working(n) {
+    busy += n;
+    if (!line) { if (!document.body) return; line = document.createElement("div"); line.className = "net-line"; document.body.appendChild(line); }
+    line.classList.toggle("on", busy > 0);
+  }
+  var sayTimer;
+  function say(text) {
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(function () { if (typeof showToastSafe === "function") showToastSafe(text); }, 60);
+  }
+  /** Attendance ya holiday naya aaya: khuli hui screen dobara bana do */
+  var paintTimer;
+  function repaint() {
+    clearTimeout(paintTimer);
+    paintTimer = setTimeout(function () { if (sessionToken && attendanceData.length) applyFilter(); }, 40);
+  }
+
+  // Save ek-ek karke jate hain. Jab tak koi save baaki hai, naya data nahi mangte,
+  // warna abhi approve ki hui request thodi der ke liye wapas dikh jaye.
+  var writes = [], writing = false, held = [];
+  function nextWrite() {
+    if (writing) return;
+    var w = writes.shift();
+    if (!w) { var h = held; held = []; h.forEach(function (x) { x.ask(); }); return; }
+    writing = true; working(1);
+    send({ fn: w.fn, args: w.args, later: 1 }, function (r) {
+      writing = false; working(-1);
+      if (r.mail) send({ fn: "appSendMails", args: [] }, function () {});
+      w.done(r);
+      nextWrite();
+    });
+  }
+
+  function read(fn, args, ok, bad, user) {
+    var key = keyOf(fn, args), have = recall(key), shown = false, token = args[0];
+    // Attendance aur holiday saath me hi lagte hain: dono yaad hon tabhi turant dikhao
+    var pair = fn === "getAttendanceData" || fn === "getHolidays";
+    var both = !pair || (typeof attendanceData !== "undefined" && !attendanceData.length && recall(keyOf("getAttendanceData", [token])) && recall(keyOf("getHolidays", [token])));
+    if (have && both) { shown = true; setTimeout(function () { if (ok) ok(value(fn, have.text), user); }, 0); }
+    function ask() {
+      have = recall(key); working(1);
+      send({ fn: fn, args: args, tag: have ? have.tag : "", pack: 1 }, function (r) {
+        working(-1);
+        if (token && saved().token !== token) return;               // beech me logout ho gaya
+        if (!r.ok) {
+          if (shown && r.offline) return say("No internet. Showing the last saved data.");
+          if (bad) bad(new Error(r.error), user);
+          return;
+        }
+        alive();
+        if (writing || writes.length) return hold();                   // is beech naya save shuru ho gaya
+        if (r.same) { if (!shown && ok && have) ok(value(fn, have.text), user); return; }
+        remember(key, r.tag, r.result);
+        if (shown && fn === "getMyProfile" && !document.getElementById("profileCancelBtn").classList.contains("hidden")) return; // abhi edit kar rahe hain
+        if (ok) ok(fn === "getAttendanceData" ? unpack(r.result) : r.result, user);
+        if (shown && pair) repaint();
+      });
+    }
+    function hold() {
+      if (shown) held = held.filter(function (x) { return x.key !== key || !x.shown; });   // ek hi list ek baar mango
+      held.push({ key: key, shown: shown, ask: ask });
+    }
+    if (writing || writes.length) hold(); else ask();
+  }
+
+  /** Approve / Reject: card turant hata do, server ka kaam peeche chalta rahe */
+  function decide(fn, args, ok) {
+    var kind = DECIDE[fn], id = args[1], word = args[2] === "Reject" ? "Rejected" : "Approved";
+    Object.keys(mem).forEach(function (k) {
+      if (!mem[k]) return;
+      var name = k.split("~")[0], v;
+      if (name === (kind === "leave" ? "getApprovalQueue" : "getRegularizationApprovalQueue")) {
+        if (k.indexOf('"Pending"') === -1) { mem[k] = null; return; }
+        v = JSON.parse(mem[k].text).filter(function (x) { return x.requestId !== id; });
+      } else if (name === "getPendingApprovalCounts") {
+        v = JSON.parse(mem[k].text); v[kind] = Math.max(0, v[kind] - 1); v.total = v.leave + v.regularization;
+      } else return;
+      mem[k] = { tag: "", text: JSON.stringify(v) };
+    });
+    writes.push({ fn: fn, args: args, done: function (r) {
+      forget(function (f) { return f === "getAllLeaveBalances" || f === "getLeaveSummary"; });
+      if (r.ok) { alive(); return say(word + "."); }
+      forget(function (f) { return /Approval/.test(f); });
+      if (typeof sessionToken === "undefined" || !sessionToken) return;
+      alert("Not saved: " + r.error);
+      refreshApprovalBadge();
+      if (currentView === "approvals") reloadCurrentApprovalQueue();
+    } });
+    nextWrite();
+    setTimeout(function () { if (ok) ok(true); }, 0);
+  }
+
+  function alive() { try { localStorage.setItem(ALIVE, String(Date.now())); } catch (e) {} }
+  /** App kholte hi pichhla login turant chalta hai; server se jaanch peeche hoti hai */
+  function restore(args, ok, bad) {
+    var s = saved(), fresh = Date.now() - Number(localStorage.getItem(ALIVE) || 0) < 5.5 * 3600e3, early = fresh && s.token === args[0] && s.success;
+    if (early) setTimeout(function () { ok(s); }, 0);
+    send({ fn: "validateSession", args: args }, function (r) {
+      if (!r.ok) {
+        if (early) return;
+        if (r.offline) { if (window.appOffline) window.appOffline(); return; }
+        if (bad) bad(new Error(r.error));
+        return;
+      }
+      if (r.result && r.result.success) {
+        alive();
+        if (!early) return ok(r.result);
+        if (saved().token === args[0] && (r.result.role !== s.role || r.result.isManager !== s.isManager)) ok(r.result);
+        return;
+      }
+      if (!early) return ok(r.result);
+      if (saved().token === args[0]) { resetToLogin(); alert("Your session has expired. Please log in again."); }
+    });
+  }
+
+  function run(fn, args, ok, bad, user) {
+    if (KEEP[fn]) return read(fn, args, ok, bad, user);
+    if (fn === "validateSession") return restore(args, ok, bad);
+    if (DECIDE[fn]) return decide(fn, args, ok);
+    if (fn === "logout") { mem = {}; app.forget(""); }
+    var done = function (r) {
+      if (!r.ok) { if (bad) bad(new Error(r.error), user); else console.error(fn + ": " + r.error); return; }
+      alive();
+      if (fn !== "logout" && ok) ok(r.result, user);
+    };
+    if (READ.test(fn)) { working(1); return send({ fn: fn, args: args }, function (r) { working(-1); done(r); }); }
+    // Baaki sab save: uske baad purani yaad ki hui list na dikhe
+    writes.push({ fn: fn, args: args, done: function (r) {
+      if (r.ok) forget(function (f) {
+        if (f === "getPublicCompanyLogos" || f === "getAttendanceData") return false;
+        if (f === "getHolidays") return /Holiday/.test(fn);
+        if (f === "getMyProfile" || f === "getCelebrations") return /Profile|Employee/.test(fn);
+        return true;
+      });
+      done(r);
+    } });
+    nextWrite();
+  }
 
   function runner(ok, bad, user) {
     return new Proxy({}, {
@@ -4578,11 +4804,7 @@ thead th { background: var(--deep); }
         if (name === "withSuccessHandler") return function (f) { return runner(f, bad, user); };
         if (name === "withFailureHandler") return function (f) { return runner(ok, f, user); };
         if (name === "withUserObject") return function (u) { return runner(ok, bad, u); };
-        return function () {
-          var id = ++seq;
-          waiting[id] = { ok: ok, bad: bad, user: user, fn: name };
-          app.call(id, JSON.stringify({ fn: name, args: Array.prototype.slice.call(arguments) }));
-        };
+        return function () { run(name, Array.prototype.slice.call(arguments), ok, bad, user); };
       }
     });
   }
@@ -12741,6 +12963,21 @@ thead th { background: var(--deep); }
   style.textContent = "@media (max-width:640px){" + css + "}";
   document.head.appendChild(style);
 
+  // Leave aur regularization: ek request ek chhote card me. Khali "-" wale khane chhup jate hain.
+  // slim = [tbody id, class, kaunse khane khali hon to chhupane hain]
+  [["myLeaveBody", "slim-leave", [6, 8]], ["myRegularizationBody", "slim-reg", [7, 10]], ["approvalsBody", "slim-ask", [6, 9]], ["regApprovalsBody", "slim-askreg", [6, 9]]].forEach(function (t) {
+    var body = $(t[0]);
+    body.closest("table").classList.add("slim", t[1]);
+    function tidy() {
+      Array.prototype.forEach.call(body.rows, function (row) {
+        if (row.cells.length < 8) return;
+        t[2].forEach(function (n) { var c = row.cells[n - 1], v = c.textContent.trim(); c.classList.toggle("blank", !v || v === "-"); });
+      });
+    }
+    new MutationObserver(tidy).observe(body, { childList: true });
+    tidy();
+  });
+
   // ---------- Calendar: Month / List (sirf phone) ----------
   var box = $("calendarContainer"), modes = document.createElement("div");
   modes.className = "cal-mode"; modes.setAttribute("role", "group"); modes.setAttribute("aria-label", "Calendar view");
@@ -12770,7 +13007,7 @@ thead th { background: var(--deep); }
   function login() { try { return sessionStorage.getItem("att_portal_session"); } catch (e) { return null; } }
   // Login wapas mil gaya, khatam ho gaya, ya tha hi nahi: teeno me parda hata do
   var t = setInterval(function () {
-    if (Date.now() - born < 1500 || splash.classList.contains("stop")) return;
+    if (Date.now() - born < 900 || splash.classList.contains("stop")) return;
     if (login() && $("appShell").classList.contains("hidden")) return;
     clearInterval(t); splash.classList.add("bye"); setTimeout(function () { splash.remove(); }, 400);
   }, 100);

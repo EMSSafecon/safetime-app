@@ -19,6 +19,9 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.concurrent.ExecutorService;
@@ -30,13 +33,16 @@ public class MainActivity extends Activity {
     static final int SAVE = 8;
     WebView web;
     ValueCallback<Uri[]> picking;
+    File memory;
     byte[] saving; // file waiting for the user to choose a place (Android 9 and older)
     final SparseArray<String> replies = new SparseArray<String>();
     final ExecutorService pool = Executors.newFixedThreadPool(4);
+    final ExecutorService disk = Executors.newSingleThreadExecutor(); // one by one, in order
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        memory = new File(getFilesDir(), "screens");
         web = new WebView(this);
         web.setBackgroundColor(0xff2e2a78);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
@@ -206,9 +212,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         pool.shutdown();
+        disk.shutdown();
         web.destroy();
         web = null;
         super.onDestroy();
+    }
+
+    File memoryFile(String key) {
+        return new File(memory, key.split("~")[0].replaceAll("\\W", "") + "_" + Integer.toHexString(key.hashCode()) + "_" + key.length());
     }
 
     /** What the page can call. */
@@ -256,6 +267,62 @@ public class MainActivity extends Activity {
                 replies.remove(id);
                 return text;
             }
+        }
+
+        /** Last data of a screen, kept in the app's private folder so that it opens at once next time. */
+        @JavascriptInterface
+        public String recall(String key) {
+            synchronized (memory) {
+                try {
+                    FileInputStream in = new FileInputStream(memoryFile(key));
+                    try {
+                        return Api.read(in);
+                    } finally {
+                        in.close();
+                    }
+                } catch (IOException e) {
+                    return "";
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public void remember(final String key, final String text) {
+            disk.execute(new Runnable() {
+                @Override
+                public void run() {
+                    synchronized (memory) {
+                        File file = memoryFile(key), part = new File(file.getPath() + ".part");
+                        try {
+                            memory.mkdirs();
+                            OutputStream out = new FileOutputStream(part);
+                            try {
+                                out.write(text.getBytes("UTF-8"));
+                            } finally {
+                                out.close();
+                            }
+                            if (!part.renameTo(file)) part.delete();
+                        } catch (IOException e) {
+                            part.delete();
+                        }
+                    }
+                }
+            });
+        }
+
+        /** Forgets every screen whose key starts with this function name. Empty: everything (logout). */
+        @JavascriptInterface
+        public void forget(final String name) {
+            disk.execute(new Runnable() {
+                @Override
+                public void run() {
+                    synchronized (memory) {
+                        File[] files = memory.listFiles();
+                        if (files == null) return;
+                        for (File f : files) if (f.getName().startsWith(name)) f.delete();
+                    }
+                }
+            });
         }
 
         @JavascriptInterface

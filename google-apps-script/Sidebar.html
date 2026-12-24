@@ -3553,6 +3553,20 @@ thead th { background: var(--deep); }
   .slim-reg td:nth-child(3)::before { content: "Old in" !important; } .slim-reg td:nth-child(4)::before { content: "Old out" !important; }
   .slim-reg td:nth-child(5)::before { content: "New in" !important; } .slim-reg td:nth-child(6)::before { content: "New out" !important; }
 }
+
+/* ---------- Under maintenance ---------- */
+.mt-cover { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(150deg, #1e1b4b, #5b21b6); }
+.mt-card { width: 100%; max-width: 440px; padding: 34px 26px 26px; border-radius: 22px; background: #fff; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.35); border-top: 8px solid #f59e0b; }
+.mt-card svg { width: 62px; height: 62px; padding: 14px; border-radius: 50%; background: #fef3c7; color: #b45309; }
+.mt-card h2 { margin: 16px 0 10px; font-size: 27px; font-weight: 800; color: #92400e; }
+.mt-card p { margin: 0 0 8px; font-size: 16px; line-height: 1.5; color: #374151; }
+.mt-card button { margin-top: 14px; padding: 11px 24px; border: 0; border-radius: 12px; background: #eef2ff; color: #3730a3; font: inherit; font-weight: 700; cursor: pointer; }
+.mt-strip { display: flex; align-items: center; justify-content: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 16px; background: #fbbf24; color: #451a03; font-size: 15px; font-weight: 700; text-align: center; }
+.mt-strip button { padding: 7px 16px; border: 0; border-radius: 9px; background: #451a03; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+#mtLogin { margin-bottom: 18px; border-radius: 12px; }
+.mt-state { margin-left: auto; padding: 2px 10px; border-radius: 20px; background: rgba(255,255,255,.16); font-size: 12.5px; font-weight: 700; }
+.mt-state.on { background: #fbbf24; color: #451a03; }
+.mt-cover.hidden, .mt-strip.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -3560,6 +3574,17 @@ thead th { background: var(--deep); }
   <!-- ============================================================
        LOGIN SCREEN
   ============================================================ -->
+
+  <!-- Under maintenance: see applyMaintenance() -->
+  <div id="mtCover" class="mt-cover hidden" role="alert">
+    <div class="mt-card">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+      <h2>Under Maintenance</h2>
+      <p>We are working on the portal. Please try again after some time.</p>
+      <p>This page will open by itself when the work is done.</p>
+      <button type="button" onclick="handleLogout()">Log Out</button>
+    </div>
+  </div>
 
   <div id="loginScreen" class="login-wrap">
 
@@ -3586,6 +3611,7 @@ thead th { background: var(--deep); }
 
     <div class="login-form-side">
       <div class="login-card">
+      <div id="mtLogin" class="mt-strip hidden" role="alert">Under maintenance. Please try again after some time.</div>
         <h1>Sign in</h1>
         <p class="sub">Enter your credentials to access your attendance dashboard.</p>
 
@@ -3757,6 +3783,13 @@ thead th { background: var(--deep); }
           </svg>
           Leave Balances
         </div>
+        <div class="nav-item hidden" id="navMaintenance" onclick="toggleMaintenance()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+          </svg>
+          Maintenance
+          <span class="mt-state" id="mtState">OFF</span>
+        </div>
       </nav>
 
       <div class="sidebar-footer">
@@ -3781,6 +3814,11 @@ thead th { background: var(--deep); }
     <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebarOnMobile()"></div>
 
     <div class="main-area">
+
+      <div id="mtAdmin" class="mt-strip hidden">
+        <span>Maintenance is ON. Employees and managers cannot use the portal.</span>
+        <button type="button" onclick="toggleMaintenance()">Turn OFF</button>
+      </div>
 
       <div class="topbar">
         <div class="topbar-left">
@@ -4619,8 +4657,11 @@ thead th { background: var(--deep); }
     var cb = waiting[id], r, text;
     delete waiting[id];
     try { text = app.take(id); r = JSON.parse(text); } catch (e) { r = { ok: false, error: "Something went wrong. Please try again." }; }
+    // Admin ne abhi-abhi maintenance on kiya: suchna turant dikhao
+    if (r && !r.ok && /under maintenance/i.test(r.error || "")) applyMaintenance(true);
     if (cb) cb(r, text);
   };
+  window.appMaintenance = function (done) { send({ fn: "getMaintenance", args: [] }, function (r) { if (r.ok) done(r.result); }); };
   function send(req, done) { var id = ++seq; waiting[id] = done; app.call(id, JSON.stringify(req)); }
 
   // ------------------------------------------------------------
@@ -5182,6 +5223,79 @@ thead th { background: var(--deep); }
     document.getElementById("loginScreen").classList.remove("hidden");
     document.getElementById("loginForm").reset();
     hideLoginError();
+    drawMaintenance();
+  }
+
+  // ==========================================================
+  // UNDER MAINTENANCE — the Admin turns it on/off from the menu.
+  // Everyone else sees the full-screen notice (and the server refuses
+  // their requests too, see getSession_() in Code.gs); the Admin keeps
+  // working and only sees a strip on top.
+  // ==========================================================
+  let maintenanceOn = false;
+  let maintenanceAskedAt = 0;
+
+  // Returns true when this person is blocked right now.
+  function drawMaintenance() {
+    const isAdmin = !!currentUser && currentUser.role === "Admin";
+    const blocked = maintenanceOn && !!currentUser && !isAdmin;
+    document.getElementById("mtCover").classList.toggle("hidden", !blocked);
+    document.getElementById("mtLogin").classList.toggle("hidden", !(maintenanceOn && !currentUser));
+    document.getElementById("mtAdmin").classList.toggle("hidden", !(maintenanceOn && isAdmin));
+    const state = document.getElementById("mtState");
+    state.textContent = maintenanceOn ? "ON" : "OFF";
+    state.classList.toggle("on", maintenanceOn);
+    return blocked;
+  }
+
+  function applyMaintenance(on) {
+    if (typeof on !== "boolean") return; // no internet or an older server: change nothing
+    const wasBlocked = maintenanceOn && !!currentUser && currentUser.role !== "Admin";
+    maintenanceOn = on;
+    drawMaintenance();
+    if (!wasBlocked || on) return;
+    // Work is done: open the portal again. A half-filled form is left as it is.
+    if (document.getElementById("modalOverlay").classList.contains("hidden")) enterApp();
+  }
+
+  function checkMaintenance() {
+    maintenanceAskedAt = Date.now();
+    if (window.appMaintenance) { window.appMaintenance(applyMaintenance); return; } // Android app
+    google.script.run
+      .withSuccessHandler(applyMaintenance)
+      .withFailureHandler(function() { /* asked again a little later */ })
+      .getMaintenance();
+  }
+
+  // Every 2 minutes, or every 30 seconds while the notice is showing;
+  // never while the page is in the background.
+  setInterval(function() {
+    if (!document.hidden && Date.now() - maintenanceAskedAt >= (maintenanceOn ? 30000 : 120000)) checkMaintenance();
+  }, 5000);
+  document.addEventListener("visibilitychange", function() {
+    if (!document.hidden && Date.now() - maintenanceAskedAt > 10000) checkMaintenance();
+  });
+
+  let isChangingMaintenance = false;
+
+  function toggleMaintenance() {
+    if (isChangingMaintenance) return;
+    const turnOn = !maintenanceOn;
+    if (!confirm(turnOn
+      ? "Turn ON maintenance? Employees and managers will see \"Under Maintenance\" and cannot use the portal until you turn it off."
+      : "Turn OFF maintenance? Everyone can use the portal again.")) return;
+    isChangingMaintenance = true;
+    google.script.run
+      .withSuccessHandler(function(on) {
+        isChangingMaintenance = false;
+        applyMaintenance(on);
+        closeSidebarOnMobile();
+      })
+      .withFailureHandler(function(error) {
+        isChangingMaintenance = false;
+        alert(error && error.message ? error.message : "Something went wrong. Please try again.");
+      })
+      .setMaintenance(sessionToken, turnOn);
   }
 
   function enterApp() {
@@ -5210,6 +5324,10 @@ thead th { background: var(--deep); }
     document.getElementById("navExit").classList.toggle("hidden", currentUser.role !== "Admin");
     document.getElementById("navSalary").classList.toggle("hidden", currentUser.role !== "Admin");
     document.getElementById("navEmployeeSalary").classList.toggle("hidden", currentUser.role !== "Admin");
+    document.getElementById("navMaintenance").classList.toggle("hidden", currentUser.role !== "Admin");
+
+    checkMaintenance();
+    if (drawMaintenance()) return; // comes back here when maintenance is off
 
     refreshApprovalBadge();
     updateGridDisplayVisibility();
@@ -12943,6 +13061,7 @@ thead th { background: var(--deep); }
 
   window.onload = function() {
     setupEventDelegation();
+    checkMaintenance();
     restoreSession();
     registerPortalServiceWorker();
     loadLoginCompanyLogos();
@@ -13102,6 +13221,7 @@ thead th { background: var(--deep); }
 
   // Back button: true = app ne sambhal liya, false = app peeche chali jaye
   window.appBack = function () {
+    if (!$("mtCover").classList.contains("hidden")) return false;
     if (!$("modalOverlay").classList.contains("hidden")) { closeModal(); return true; }
     if ($("sidebar").classList.contains("open")) { closeSidebarOnMobile(); return true; }
     if ($("appShell").classList.contains("hidden") || !currentUser) return false;

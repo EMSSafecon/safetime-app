@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+// GitHub Actions har build par number badhata hai. 100 se shuru, taki haath se di gayi APK se hamesha bada rahe.
+def buildNumber = 100 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+def keystorePath = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace 'in.safeconlifesciences.attendance'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "in.safeconlifesciences.attendance"
+        minSdk 23
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.${buildNumber}"
+        resValue "string", "server_url", (System.getenv("SHEET_API_URL") ?: "").trim()
+        resValue "string", "update_repo", System.getenv("GITHUB_REPOSITORY") ?: ""
+    }
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias "app"
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Hamesha ek hi key se sign, tabhi update bina uninstall ke hota hai
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+// Screen ek hi jagah badlein: google-apps-script/Sidebar.html. Phone app isi se banti hai (font app ke andar ka).
+def appPage = tasks.register("appPage") {
+    def source = rootProject.file("google-apps-script/Sidebar.html")
+    def target = file("src/main/assets/index.html")
+    inputs.file(source)
+    outputs.file(target)
+    doLast {
+        def font = "<style>@font-face{font-family:Inter;src:url(inter.woff2) format('woff2');font-weight:100 900;font-display:block}@font-face{font-family:Outfit;src:url(outfit.woff2) format('woff2');font-weight:100 900;font-display:block}</style>"
+        def page = source.getText("UTF-8")
+        def from = page.indexOf("<!--FONT-->"), to = page.indexOf("<!--/FONT-->")
+        if (from < 0 || to < 0) throw new GradleException("FONT marker missing in Sidebar.html")
+        target.setText(page.substring(0, from) + font + page.substring(to + 12), "UTF-8")
+    }
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(appPage) }

@@ -6,6 +6,22 @@ plugins {
 def buildNumber = 100 + (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
 def keystorePath = System.getenv("KEYSTORE_FILE")
 
+// Phone notification: Firebase ki google-services.json, GitHub secret GOOGLE_SERVICES_JSON se.
+// Na ho to bhi app banti hai, bas notification nahi aati.
+def firebaseText = (System.getenv("GOOGLE_SERVICES_JSON") ?: "").trim()
+def firebaseValues = [:]
+if (firebaseText) {
+    def json = new groovy.json.JsonSlurper().parseText(firebaseText)
+    def ours = json.client.find { it.client_info.android_client_info.package_name == "in.safeconlifesciences.attendance" }
+    if (ours == null) throw new GradleException("GOOGLE_SERVICES_JSON is for another app. In Firebase the package name must be in.safeconlifesciences.attendance")
+    firebaseValues = [
+        google_app_id      : ours.client_info.mobilesdk_app_id,
+        gcm_defaultSenderId: json.project_info.project_number,
+        project_id         : json.project_info.project_id,
+        google_api_key     : ours.api_key[0].current_key
+    ]
+}
+
 android {
     namespace 'in.safeconlifesciences.attendance'
     compileSdk 34
@@ -18,6 +34,7 @@ android {
         versionName "1.${buildNumber}"
         resValue "string", "server_url", (System.getenv("SHEET_API_URL") ?: "").trim()
         resValue "string", "update_repo", System.getenv("GITHUB_REPOSITORY") ?: ""
+        firebaseValues.each { name, value -> resValue "string", name, value.toString() }
     }
     signingConfigs {
         release {
@@ -44,6 +61,11 @@ android {
         checkReleaseBuilds false
         abortOnError false
     }
+}
+
+dependencies {
+    implementation platform("org.jetbrains.kotlin:kotlin-bom:1.9.24") // sirf duplicate class error se bachne ke liye
+    implementation "com.google.firebase:firebase-messaging:24.1.0"
 }
 
 // Screen ek hi jagah badlein: google-apps-script/Sidebar.html. Phone app isi se banti hai (font app ke andar ka).

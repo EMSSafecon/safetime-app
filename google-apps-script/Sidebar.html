@@ -4778,7 +4778,7 @@ thead th { background: var(--deep); }
     if (KEEP[fn]) return read(fn, args, ok, bad, user);
     if (fn === "validateSession") return restore(args, ok, bad);
     if (DECIDE[fn]) return decide(fn, args, ok);
-    if (fn === "logout") { mem = {}; app.forget(""); }
+    if (fn === "logout") { mem = {}; app.forget(""); phoneOff(); }
     var done = function (r) {
       if (!r.ok) { if (bad) bad(new Error(r.error), user); else console.error(fn + ": " + r.error); return; }
       alive();
@@ -4809,6 +4809,50 @@ thead th { background: var(--deep); }
     });
   }
   window.google = { script: { run: runner() } };
+
+  // ------------------------------------------------------------
+  // PHONE NOTIFICATION. Login hote hi Android is phone ki pehchan (key)
+  // deta hai, wo server par APP_PHONES sheet me likh di jati hai.
+  // ------------------------------------------------------------
+  var PHONE = "att_phone", openNext = "";
+  /** enterApp() ke ant me: login ho gaya, screen taiyar hai */
+  window.appEntered = function () {
+    if (currentUser.employeeCode) app.pushOn(String(currentUser.employeeCode));
+    openPage();
+  };
+  /** Android ne key di. Hafte me ek baar, ya kuch badla ho tabhi server ko batao */
+  window.appPhone = function (key, name) {
+    var u = saved(), sign = [u.username, key, Math.floor(Date.now() / 6048e5)].join("|");
+    if (!u.token || localStorage.getItem(PHONE) === sign) return;
+    send({ fn: "savePhone", args: [u.token, key, name] }, function (r) {
+      if (r.ok && r.result && saved().token === u.token) localStorage.setItem(PHONE, sign);
+    });
+  };
+  function phoneOff() {
+    var key = (localStorage.getItem(PHONE) || "").split("|")[1];
+    localStorage.removeItem(PHONE);
+    app.pushOff();
+    if (key) send({ fn: "forgetPhone", args: [key] }, function () {});
+  }
+  /** Notification par tap hua: login ho to wahi screen, warna login ke baad */
+  window.appOpen = openPage;
+  function openPage() {
+    openNext = app.opened() || openNext;
+    if (!openNext || typeof sessionToken === "undefined" || !sessionToken || !currentUser) return;
+    var page = openNext, boss = currentUser.role === "Admin" || currentUser.isManager;
+    openNext = "";
+    if (/^approvals-/.test(page) ? !boss : (page !== "register" && !currentUser.employeeCode)) return;
+    closeModal();
+    if (/^approvals-/.test(page)) {
+      document.getElementById("approvalStatusFilter").value = "Pending";
+      setApprovalType(page === "approvals-leave" ? "Leave" : "Regularization", true);
+      page = "approvals";
+    }
+    switchView(page);
+    refreshApprovalBadge();
+  }
+  /** App khuli hai aur notification aayi: ginti aur list turant nayi karo */
+  window.appNews = function () { autoRefreshCurrentView(); };
 
   // CSV aur PDF: WebView khud download nahi karta, isliye file Android ko di jati hai
   var blobs = {}, makeUrl = URL.createObjectURL.bind(URL), click = HTMLAnchorElement.prototype.click;
@@ -5036,6 +5080,38 @@ thead th { background: var(--deep); }
   }
 
   // ==========================================================
+  // FAST SAVE — apply / approve / reject answer as soon as the row is
+  // saved; the notification and email go out right after that, in the
+  // background (see webSave() in Code.gs). The Android app has its own
+  // version of this, so there it simply passes through.
+  // ==========================================================
+  const fastSave = {
+    withSuccessHandler: function(ok) {
+      return {
+        withFailureHandler: function(bad) {
+          return new Proxy({}, {
+            get: function(_, fn) {
+              return function(...args) {
+                if (window.AndroidApp) {
+                  google.script.run.withSuccessHandler(ok).withFailureHandler(bad)[fn](...args);
+                  return;
+                }
+                google.script.run
+                  .withSuccessHandler(function(res) {
+                    if (res.mail) google.script.run.withFailureHandler(function() {}).appSendMails();
+                    ok(res.result);
+                  })
+                  .withFailureHandler(bad)
+                  .webSave(fn, args);
+              };
+            }
+          });
+        }
+      };
+    }
+  };
+
+  // ==========================================================
   // LOGIN / LOGOUT / SESSION RESTORE
   // ==========================================================
 
@@ -5143,6 +5219,8 @@ thead th { background: var(--deep); }
     switchView(currentUser.employeeCode ? "profile" : "grid");
 
     startAutoRefresh();
+
+    if (window.appEntered) window.appEntered(); // Android app only
   }
 
   function persistSession(session) {
@@ -11144,7 +11222,7 @@ thead th { background: var(--deep); }
     btn.disabled = true;
     btn.textContent = "Submitting...";
 
-    google.script.run
+    fastSave
       .withSuccessHandler(function(res) {
         isSubmittingLeaveRequest = false;
         closeModal();
@@ -11882,7 +11960,7 @@ thead th { background: var(--deep); }
         return;
       }
 
-      google.script.run
+      fastSave
         .withSuccessHandler(function(requests) {
           isSubmittingRegularization = false;
           closeModal();
@@ -11914,7 +11992,7 @@ thead th { background: var(--deep); }
         return;
       }
 
-      google.script.run
+      fastSave
         .withSuccessHandler(function(requests) {
           isSubmittingRegularization = false;
           closeModal();
@@ -11960,7 +12038,7 @@ thead th { background: var(--deep); }
         return;
       }
 
-      google.script.run
+      fastSave
         .withSuccessHandler(function(requests) {
           isSubmittingRegularization = false;
           closeModal();
@@ -11998,7 +12076,7 @@ thead th { background: var(--deep); }
       return;
     }
 
-    google.script.run
+    fastSave
       .withSuccessHandler(function(requests) {
         isSubmittingRegularization = false;
         closeModal();
@@ -12128,7 +12206,7 @@ thead th { background: var(--deep); }
   // APPROVALS (Managers + Admin)
   // ==========================================================
 
-  function setApprovalType(type) {
+  function setApprovalType(type, dontLoad) {
 
     currentApprovalType = type;
 
@@ -12138,7 +12216,7 @@ thead th { background: var(--deep); }
     document.getElementById("regularizationApprovalsWrap").classList.toggle("hidden", type !== "Regularization");
     document.getElementById("approvalsPanelTitle").textContent = type === "Leave" ? "Leave Approvals" : "Regularization Approvals";
 
-    reloadCurrentApprovalQueue();
+    if (!dontLoad) reloadCurrentApprovalQueue();
   }
 
   function reloadCurrentApprovalQueue() {
@@ -12227,7 +12305,7 @@ thead th { background: var(--deep); }
     btn.disabled = true;
     btn.textContent = "Please wait...";
 
-    google.script.run
+    fastSave
       .withSuccessHandler(function() {
         closeModal();
         loadApprovalQueue();
@@ -12333,7 +12411,7 @@ thead th { background: var(--deep); }
     btn.disabled = true;
     btn.textContent = "Please wait...";
 
-    google.script.run
+    fastSave
       .withSuccessHandler(function() {
         closeModal();
         loadRegularizationApprovalQueue();

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,6 +20,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import com.google.android.gms.tasks.OnSuccessListener;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -31,6 +34,9 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     static final int PICK = 7;
     static final int SAVE = 8;
+    static final int ASK_PUSH = 9;
+    static volatile MainActivity live; // the open screen, if any
+    volatile String opened = ""; // page asked for by a tapped notification
     WebView web;
     ValueCallback<Uri[]> picking;
     File memory;
@@ -42,6 +48,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        live = this;
+        opened = pageOf(getIntent());
         memory = new File(getFilesDir(), "screens");
         web = new WebView(this);
         web.setBackgroundColor(0xff2e2a78);
@@ -75,6 +83,51 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** A notification was tapped while the app was already running. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String page = pageOf(intent);
+        if (page.isEmpty()) return;
+        opened = page;
+        web.evaluateJavascript("window.appOpen && appOpen()", null);
+    }
+
+    static String pageOf(Intent i) {
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return "";
+        String page = i.getStringExtra("open");
+        return page != null && page.matches("approvals-leave|approvals-regularization|leave|regularization|register") ? page : "";
+    }
+
+    /** A notification came while the screen is open: the page refreshes its list and counts. */
+    static void news() {
+        final MainActivity a = live;
+        if (a == null) return;
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (a.web != null) a.web.evaluateJavascript("window.appNews && appNews()", null);
+            }
+        });
+    }
+
+    /** Asks for the notification permission (Android 13 and later) and gives this phone's key to the page. */
+    void pushOn() {
+        if (isFinishing() || !Push.ready(this)) return;
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, ASK_PUSH);
+        }
+        FirebaseMessaging.getInstance().getToken().addOnSuccessListener(new OnSuccessListener<String>() {
+            @Override
+            public void onSuccess(String key) {
+                if (web == null || key == null) return;
+                String name = (Build.MANUFACTURER + " " + Build.MODEL).replaceAll("[^\\w .-]", "");
+                web.evaluateJavascript("window.appPhone && appPhone('" + key.replaceAll("[^\\w:-]", "") + "','" + name + "')", null);
+            }
+        });
     }
 
     /** alert() and confirm() of the page, without "The page at file:// says". */
@@ -211,6 +264,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (live == this) live = null;
         pool.shutdown();
         disk.shutdown();
         web.destroy();
@@ -227,6 +281,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() {
             return String.valueOf(Updater.installed(MainActivity.this));
+        }
+
+        /** Logged in: notifications of this employee may be shown on this phone. */
+        @JavascriptInterface
+        public void pushOn(String code) {
+            Push.who(MainActivity.this).edit().putString("code", code).apply();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    MainActivity.this.pushOn();
+                }
+            });
+        }
+
+        /** Logged out. Works without internet too. */
+        @JavascriptInterface
+        public void pushOff() {
+            Push.who(MainActivity.this).edit().remove("code").apply();
+        }
+
+        /** Page asked for by a tapped notification. Given only once. */
+        @JavascriptInterface
+        public String opened() {
+            String page = opened;
+            opened = "";
+            return page;
         }
 
         @JavascriptInterface

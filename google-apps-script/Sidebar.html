@@ -5167,6 +5167,7 @@ thead th { background: var(--deep); }
 
     hideLoginError();
     setLoginLoading(true);
+    prepareWelcome();
 
     google.script.run
       .withSuccessHandler(onLoginSuccess)
@@ -5190,6 +5191,79 @@ thead th { background: var(--deep); }
 
     persistSession(result);
     enterApp();
+    playWelcome(result.employeeName || result.username);
+  }
+
+  // ==========================================================
+  // WELCOME — after a login: a short chime, then a voice says
+  // "Good morning / afternoon / evening, <name>". Never stops the
+  // login itself if the phone or browser has no sound or voice.
+  // ==========================================================
+  let welcomeAudio = null;
+  let welcomeSpeech = null; // kept here, otherwise Chrome may cut the voice midway
+
+  // Runs on the Sign In tap: browsers allow sound only after a tap.
+  function prepareWelcome() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx && !welcomeAudio) welcomeAudio = new Ctx();
+      if (welcomeAudio && welcomeAudio.state !== "running") welcomeAudio.resume().catch(function() {});
+    } catch (e) { /* no sound */ }
+    try {
+      if (window.AndroidApp || !window.speechSynthesis) return;
+      window.speechSynthesis.getVoices(); // starts loading the voices
+      const silent = new SpeechSynthesisUtterance(" "); // iPhone needs one on the tap
+      silent.volume = 0;
+      window.speechSynthesis.speak(silent);
+    } catch (e) { /* no voice */ }
+  }
+
+  function welcomeText(name) {
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    // "RAHUL SHARMA" -> "Rahul Sharma", so that it isn't read letter by letter
+    const spoken = String(name || "").trim().toLowerCase().replace(/(^|[\s.])(\S)/g, function(m, gap, ch) { return gap + ch.toUpperCase(); });
+    return greeting + (spoken ? ", " + spoken : "") + ". Welcome to SafeTime.";
+  }
+
+  function playWelcome(name) {
+    if (!document.getElementById("mtCover").classList.contains("hidden")) return; // under maintenance
+    try {
+      if (welcomeAudio) {
+        const start = welcomeAudio.currentTime + 0.05;
+        [523.25, 659.25, 783.99, 1046.5].forEach(function(freq, i) { // C E G C
+          const at = start + i * 0.14;
+          const tone = welcomeAudio.createOscillator();
+          const vol = welcomeAudio.createGain();
+          tone.type = "sine";
+          tone.frequency.value = freq;
+          vol.gain.setValueAtTime(0.0001, at);
+          vol.gain.exponentialRampToValueAtTime(0.22, at + 0.02);
+          vol.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
+          tone.connect(vol);
+          vol.connect(welcomeAudio.destination);
+          tone.start(at);
+          tone.stop(at + 0.75);
+        });
+      }
+    } catch (e) { /* no sound */ }
+    setTimeout(function() {
+      if (!currentUser) return; // logged out already
+      try {
+        const text = welcomeText(name);
+        if (window.AndroidApp) { window.AndroidApp.speak(text); return; } // the app has its own voice
+        if (!window.speechSynthesis) return;
+        const voices = window.speechSynthesis.getVoices();
+        const pick = function(lang) { return voices.find(function(v) { return v.lang.replace("_", "-").indexOf(lang) === 0; }); };
+        welcomeSpeech = new SpeechSynthesisUtterance(text);
+        welcomeSpeech.lang = "en-IN";
+        const voice = pick("en-IN") || pick("en");
+        if (voice) { welcomeSpeech.voice = voice; welcomeSpeech.lang = voice.lang; }
+        welcomeSpeech.rate = 0.95;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(welcomeSpeech);
+      } catch (e) { /* no voice */ }
+    }, 1000);
   }
 
   function onLoginFailure(error) {
@@ -6795,7 +6869,12 @@ thead th { background: var(--deep); }
     lastFilterResult_ = { employees: employees, dateColumns: dateColumns, employeeSummaries: employeeSummaries };
     viewsNeedingRender_ = { grid: true, register: true, report: true, salary: true, calendar: true };
 
-    renderStatCards(computeAggregateStats(employeeSummaries), employees.length, dateColumns.length);
+    // DAILY CARDS: the cards on top count ONE day only — today, or the
+    // last day of the selected From / To range. The tables below still
+    // use the full range.
+    const cardDate = dateColumns.slice(-1);
+    const cardSummaries = cardDate.length ? employees.map(employee => computeEmployeeAttendance(employee, cardDate)) : [];
+    renderStatCards(computeAggregateStats(cardSummaries), employees.length, cardDate.length, null, cardDate[0] || "no day yet");
     renderMyProfileStats();
     updateEmployeeCount(employees.length, dateColumns.length);
 
@@ -7952,7 +8031,7 @@ thead th { background: var(--deep); }
   // RENDER SUMMARY CARDS
   // ==========================================================
 
-  function renderStatCards(stats, empCount, dayCount, targetId) {
+  function renderStatCards(stats, empCount, dayCount, targetId, dayKey) {
 
     const container = document.getElementById(targetId || "statCardsContainer");
     if (!container) return;
@@ -7961,7 +8040,7 @@ thead th { background: var(--deep); }
     const presentDisplay = formatDaysValue(purePresent);
 
     const cards = [
-      { label: "Present Days",  value: presentDisplay,     color: "#15803d", sub: "emp-days present" },
+      { label: "Present Days",  value: presentDisplay,     color: "#15803d", sub: dayKey ? (isTodayDateKey(dayKey) ? "Today, " : "") + dayKey : "emp-days present" },
       { label: "On Duty",       value: stats.onDutyDays,    color: "#0891b2", sub: "field / outdoor work" },
       { label: "Half Days",     value: stats.halfDays,      color: "#b45309", sub: "worked 3h30m-6h" },
       { label: "On Leave",      value: stats.leaveDays,     color: "#2563eb", sub: "approved leave days" },

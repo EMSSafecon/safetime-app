@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.speech.tts.TextToSpeech;
 import android.util.Base64;
 import android.util.SparseArray;
 import android.webkit.JavascriptInterface;
@@ -27,6 +28,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -40,6 +42,7 @@ public class MainActivity extends Activity {
     WebView web;
     ValueCallback<Uri[]> picking;
     File memory;
+    TextToSpeech voice; // says the greeting after a login
     byte[] saving; // file waiting for the user to choose a place (Android 9 and older)
     final SparseArray<String> replies = new SparseArray<String>();
     final ExecutorService pool = Executors.newFixedThreadPool(4);
@@ -126,6 +129,21 @@ public class MainActivity extends Activity {
                 if (web == null || key == null) return;
                 String name = (Build.MANUFACTURER + " " + Build.MODEL).replaceAll("[^\\w .-]", "");
                 web.evaluateJavascript("window.appPhone && appPhone('" + key.replaceAll("[^\\w:-]", "") + "','" + name + "')", null);
+            }
+        });
+    }
+
+    /** The page has no voice of its own inside an app, so the phone's voice says the greeting. */
+    void speak(final String text) {
+        if (isFinishing() || web == null) return;
+        if (voice != null) voice.shutdown();
+        voice = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int status) {
+                if (status != TextToSpeech.SUCCESS || voice == null) return;
+                if (voice.setLanguage(new Locale("en", "IN")) < TextToSpeech.LANG_AVAILABLE) voice.setLanguage(Locale.US);
+                voice.setSpeechRate(0.95f);
+                voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "welcome");
             }
         });
     }
@@ -267,6 +285,8 @@ public class MainActivity extends Activity {
         if (live == this) live = null;
         pool.shutdown();
         disk.shutdown();
+        if (voice != null) voice.shutdown();
+        voice = null;
         web.destroy();
         web = null;
         super.onDestroy();
@@ -299,6 +319,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pushOff() {
             Push.who(MainActivity.this).edit().remove("code").apply();
+        }
+
+        /** Greeting after a login. */
+        @JavascriptInterface
+        public void speak(final String text) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    MainActivity.this.speak(text);
+                }
+            });
         }
 
         /** Page asked for by a tapped notification. Given only once. */

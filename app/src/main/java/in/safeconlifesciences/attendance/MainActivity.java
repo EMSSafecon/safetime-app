@@ -141,11 +141,13 @@ public class MainActivity extends Activity {
             @Override
             public void onInit(int status) {
                 if (status != TextToSpeech.SUCCESS || voice == null) return;
-                if (voice.setLanguage(new Locale("en", "IN")) < TextToSpeech.LANG_AVAILABLE) voice.setLanguage(Locale.US);
+                // Indian English; else the Hindi voice, which has an Indian accent too
+                if (voice.setLanguage(new Locale("en", "IN")) < TextToSpeech.LANG_COUNTRY_AVAILABLE
+                        && voice.setLanguage(new Locale("hi", "IN")) < TextToSpeech.LANG_AVAILABLE) voice.setLanguage(Locale.US);
                 voice.setSpeechRate(0.95f);
                 voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "welcome");
             }
-        });
+        }, "com.google.android.tts"); // Google's voice has Indian English; without it Android uses the phone's own
     }
 
     /** alert() and confirm() of the page, without "The page at file:// says". */
